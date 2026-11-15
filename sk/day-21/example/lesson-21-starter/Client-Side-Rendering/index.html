@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An animated walkthrough of a React Router Data Mode app: documents, assets, API fetches, and client-side navigation.">
+  <title>One document. Many views. — Client-side rendering</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #202b40;
+      --muted: #58657a;
+      --line: #d9dee7;
+      --paper: #f7f8fb;
+      --blue: #3b4cba;
+      --blue-soft: #eef0ff;
+      --teal: #087e78;
+      --teal-soft: #e6f5f2;
+      --orange: #a54b14;
+      --orange-soft: #fff0df;
+      --phase: 0;
+      font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    button, select, input { font: inherit; }
+    button, select { cursor: pointer; }
+    button { color: inherit; }
+    button:disabled { cursor: default; opacity: .4; }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 3px solid var(--blue); outline-offset: 4px;
+    }
+    code, pre, .mono { font-family: Consolas, "Cascadia Code", monospace; }
+    code { font-size: .94em; }
+    a { color: var(--blue); text-underline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    [hidden] { display: none !important; }
+    .page { max-width: 1440px; margin: auto; padding: 30px 38px 24px; }
+    .eyebrow { font-size: .73rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+    .intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 23px; }
+    .intro .eyebrow { color: var(--blue); margin-bottom: 7px; }
+    h1 { font-size: clamp(1.8rem, 3.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.045em; font-weight: 650; }
+    h1 span { color: var(--blue); }
+    .intro p { max-width: 490px; color: var(--muted); font-size: .94rem; }
+    .scenarios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+    .scenario { text-align: left; background: white; border: 1px solid var(--line); border-radius: 10px; padding: 13px 17px; display: flex; gap: 13px; align-items: center; }
+    .scenario[aria-pressed="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+    .scenario .number { font-size: .78rem; opacity: .65; font-family: Consolas, monospace; }
+    .scenario strong { display: block; font-size: .96rem; font-weight: 650; }
+    .scenario small { display: block; font-size: .76rem; opacity: .75; }
+    .stage { padding: 21px 24px 18px; background: white; border: 1px solid var(--line); border-radius: 14px; }
+    .stage-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 15px; }
+    .stage-heading h2 { font-size: .85rem; font-weight: 650; }
+    .legend { display: flex; gap: 15px; font-size: .72rem; color: var(--muted); }
+    .legend span { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); display: inline-block; }
+    .dot.data { background: var(--teal); }
+    .dot.render { background: var(--orange); }
+    .diagram { display: grid; grid-template-columns: minmax(320px, 1.35fr) minmax(190px, .83fr) minmax(245px, 1fr); grid-template-rows: 174px 174px; gap: 19px 0; }
+    .browser { grid-row: 1 / 3; border: 1.5px solid #b8c2d4; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; background: #fafbfe; }
+    .browser-top { padding: 11px 14px; border-bottom: 1px solid var(--line); background: #f0f3f8; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .browser-name { font-size: .75rem; font-weight: 700; }
+    .doc-badge { font-size: .65rem; background: white; border: 1px solid var(--line); padding: 3px 7px; border-radius: 5px; font-weight: 650; white-space: nowrap; }
+    .address { margin: 10px 12px; background: white; border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font-size: .74rem; overflow-wrap: anywhere; }
+    .address span { color: #718097; margin-right: 8px; }
+    .app-preview { margin: 0 12px; flex: 1; border: 1px solid var(--line); background: white; border-radius: 5px; overflow: hidden; min-height: 145px; }
+    .blank-view { min-height: 145px; height: 100%; display: grid; place-content: center; text-align: center; color: #727c8d; font-size: .8rem; padding: 12px; }
+    .blank-view code { color: var(--blue); display: block; margin-bottom: 6px; }
+    .mini-header { padding: 9px 11px; border-bottom: 1px solid #d9e4ef; }
+    .mini-title { color: #0878a6; font-size: .79rem; font-weight: 700; }
+    .mini-nav { display: flex; gap: 14px; font-size: .64rem; margin-top: 4px; }
+    .mini-nav span.active { color: #0878a6; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+    .mini-body { padding: 10px 11px; }
+    .mini-label { font-size: .71rem; font-weight: 650; margin-bottom: 6px; }
+    .mini-resource { font-size: .65rem; padding: 5px 8px; border: 1px solid #e0e5ed; border-radius: 4px; margin-top: 5px; background: #fafcff; }
+    .mini-form { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .mini-form span { height: 21px; border: 1px solid #d4dbe6; border-radius: 3px; color: #727c8d; padding: 2px 6px; font-size: .6rem; }
+    .mini-submit { display: inline-block; background: #0878a6; color: white; padding: 3px 7px; font-size: .58rem; border-radius: 3px; margin-top: 6px; }
+    .runtime { padding: 11px 13px 12px; min-height: 70px; }
+    .runtime-tag { display: flex; gap: 7px; align-items: center; color: var(--orange); font-size: .69rem; font-weight: 700; }
+    .runtime-tag::before { content: "JS"; border: 1px solid #e4be9c; padding: 0 3px; border-radius: 3px; font-size: .56rem; }
+    #browser-status { font-size: .73rem; margin-top: 3px; color: var(--muted); }
+    .browser.is-rendering { border-color: var(--orange); box-shadow: 0 0 0 3px var(--orange-soft); }
+    .browser.is-rendering .app-preview { box-shadow: inset 0 0 0 2px #f0bb82; }
+    .lane { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; color: var(--blue); }
+    .lane.api { color: var(--teal); }
+    .flow-label { text-align: center; font: .69rem/1.4 Consolas, monospace; min-height: 30px; display: grid; align-items: end; padding: 0 4px 6px; }
+    .flow-label.return-label { padding: 6px 4px 0; align-items: start; }
+    .wire { height: 3px; background: currentColor; opacity: .18; position: relative; margin: 0 3px; }
+    .wire::after { content: ""; position: absolute; right: -2px; top: -4px; border-left: 8px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+    .wire.return::after { right: auto; left: -2px; border-left: none; border-right: 8px solid currentColor; }
+    .packet { display: none; position: absolute; left: calc(var(--phase) * 100%); top: -4px; width: 11px; height: 11px; border-radius: 3px; background: currentColor; transform: translateX(-50%); box-shadow: 0 0 0 4px white, 0 0 0 5px currentColor; }
+    .wire.return .packet { left: calc((1 - var(--phase)) * 100%); }
+    .wire.active { opacity: 1; }
+    .wire.active .packet { display: block; }
+    .lane-note { min-height: 46px; display: grid; place-content: center; text-align: center; font-size: .68rem; color: var(--muted); padding: 4px 8px; }
+    .lane.quiet .flow-label { opacity: .48; }
+    .lane.quiet .lane-note { color: var(--blue); font-weight: 650; }
+    .server { border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 9px; background: #fafaff; padding: 14px 16px; position: relative; }
+    .server.api { border-left-color: var(--teal); background: #f5fbf9; }
+    .server .eyebrow { color: var(--blue); font-size: .62rem; letter-spacing: .1em; }
+    .server.api .eyebrow { color: var(--teal); }
+    .server h3 { font-size: clamp(1rem, 1.6vw, 1.35rem); font-family: Consolas, monospace; letter-spacing: -.035em; font-weight: 600; margin: 3px 0 7px; }
+    .server-description { color: var(--muted); font-size: .72rem; }
+    .server-state { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; font-size: .71rem; font-weight: 600; }
+    .server.active { box-shadow: 0 0 0 3px var(--blue-soft); border-color: #8290d9; }
+    .server.api.active { box-shadow: 0 0 0 3px var(--teal-soft); border-color: #5eaaa4; }
+    .takeaway { margin-top: 17px; border-top: 1px solid var(--line); padding-top: 13px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    #takeaway-text { font-size: .82rem; font-weight: 600; }
+    #document-count { color: var(--blue); font: .73rem Consolas, monospace; white-space: nowrap; }
+    .player { margin: 0 0 14px; padding: 10px 0; position: sticky; top: 0; z-index: 2; background: var(--paper); }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .control { border: 1px solid var(--line); background: white; border-radius: 6px; padding: 7px 13px; font-size: .8rem; min-height: 37px; }
+    .control.primary { color: white; background: var(--blue); border-color: var(--blue); min-width: 105px; font-weight: 650; }
+    .control.next { margin-left: auto; color: var(--blue); }
+    .speed { display: flex; align-items: center; gap: 7px; font-size: .75rem; color: var(--muted); margin-left: 9px; }
+    .speed select { border: 1px solid var(--line); border-radius: 5px; padding: 6px; background: white; color: var(--ink); }
+    .timeline { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+    .timeline label { font-size: .71rem; color: var(--muted); white-space: nowrap; min-width: 78px; }
+    .timeline input { flex: 1; accent-color: var(--blue); min-width: 80px; cursor: pointer; }
+    #playback-state { font-size: .69rem; color: var(--muted); min-width: 58px; text-align: right; }
+    .explanation { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; margin-top: 23px; }
+    .narration { display: grid; grid-template-columns: 35px 1fr; gap: 13px; }
+    .step-number { border: 1px solid #bec6e7; color: var(--blue); background: var(--blue-soft); border-radius: 50%; width: 35px; height: 35px; display: grid; place-content: center; font: .85rem Consolas, monospace; }
+    #step-title { font-size: 1.11rem; letter-spacing: -.02em; line-height: 1.3; margin: 3px 0 8px; }
+    #step-description { font-size: .84rem; color: var(--muted); min-height: 63px; }
+    .code-location { margin: 12px 0 5px; color: var(--orange); font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+    pre { margin: 0; background: #edf0f6; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: .75rem; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .network { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: white; }
+    .network-header { padding: 10px 13px; display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+    .network-header h3 { font-size: .78rem; font-weight: 700; }
+    .network-header span { font-size: .66rem; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .72rem; }
+    th { font-size: .64rem; color: var(--muted); font-weight: 600; padding: 7px 12px; border-bottom: 1px solid var(--line); background: #fafbfe; }
+    td { padding: 9px 12px; border-bottom: 1px solid #edf0f5; }
+    td:first-child { font-family: Consolas, monospace; overflow-wrap: anywhere; }
+    .request-type { font: .65rem Consolas, monospace; padding: 2px 5px; border-radius: 4px; background: var(--blue-soft); color: var(--blue); }
+    .request-type.fetch { background: var(--teal-soft); color: var(--teal); }
+    .pending { color: #9a5d0b; }
+    .network-empty { color: var(--muted); font-family: inherit !important; text-align: center; height: 80px; }
+    .network-foot { color: var(--muted); font-size: .66rem; padding: 9px 12px; }
+    details { margin-top: 23px; border-top: 1px solid var(--line); padding-top: 13px; }
+    summary { cursor: pointer; font-size: .8rem; font-weight: 600; width: fit-content; }
+    .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; color: var(--muted); font-size: .8rem; margin: 15px 0; }
+    .notes strong { color: var(--ink); }
+    .notes p { margin-bottom: 10px; }
+    footer { margin-top: 15px; display: flex; justify-content: space-between; gap: 18px; font-size: .68rem; color: var(--muted); }
+    footer a { white-space: nowrap; }
+    @media (min-width: 1500px) { .page { padding-top: 40px; } .diagram { grid-template-rows: 190px 190px; } }
+    @media (max-width: 1050px) {
+      .page { padding: 22px; }
+      .intro { align-items: start; }
+      .intro p { max-width: 350px; font-size: .84rem; }
+      .diagram { grid-template-columns: minmax(260px, 1.25fr) minmax(150px, .8fr) minmax(210px, 1fr); }
+      .stage { padding: 17px; }
+      .server { padding: 12px; }
+    }
+    @media (max-width: 790px) {
+      .page { padding: 20px 15px; }
+      .intro { display: block; }
+      .intro p { margin-top: 12px; max-width: none; }
+      .scenario { padding: 11px 10px; gap: 7px; }
+      .scenario small { display: none; }
+      .scenario strong { font-size: .79rem; }
+      .stage-heading { align-items: start; }
+      .legend { gap: 6px; flex-wrap: wrap; justify-content: end; max-width: 210px; font-size: .65rem; }
+      .diagram { grid-template-columns: minmax(125px, .8fr) minmax(180px, 1.2fr); grid-template-rows: auto 175px 175px; gap: 15px 0; }
+      .browser { grid-column: 1 / 3; grid-row: 1; min-height: 345px; }
+      .lane { padding-left: 0; padding-right: 13px; }
+      .takeaway { align-items: start; flex-direction: column; gap: 4px; }
+      .explanation { grid-template-columns: 1fr; }
+      .notes { grid-template-columns: 1fr; }
+      .control { padding: 7px 10px; }
+      .speed { margin-left: 0; }
+      .control.next { margin-left: 0; }
+      footer { flex-direction: column; gap: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .packet { box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="intro">
+      <div>
+        <div class="eyebrow">Lesson 21 / React Router / Data Mode</div>
+        <h1>One document. <span>Many views.</span></h1>
+      </div>
+      <p>Follow the requests. See what crosses the network, what runs in the browser, and what really happens when you click Admin.</p>
+    </header>
+
+    <nav class="scenarios" aria-label="Choose a walkthrough">
+      <button class="scenario" data-scenario="initial" aria-pressed="true"><span class="number">01</span><span><strong>First visit</strong><small>Open localhost:5173/</small></span></button>
+      <button class="scenario" data-scenario="navigate" aria-pressed="false"><span class="number">02</span><span><strong>Click Admin</strong><small>Navigate with a NavLink</small></span></button>
+      <button class="scenario" data-scenario="reload" aria-pressed="false"><span class="number">03</span><span><strong>Refresh /admin</strong><small>Request a new document</small></span></button>
+    </nav>
+
+    <section class="player" aria-label="Animation controls">
+      <div class="controls">
+        <button class="control primary" id="play">▶ Play</button>
+        <button class="control" id="previous" aria-label="Previous step">← Back</button>
+        <button class="control" id="next" aria-label="Next step">Step →</button>
+        <button class="control" id="restart">↺ Restart</button>
+        <label class="speed">Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <button class="control next" id="next-scenario">Next: Click Admin →</button>
+      </div>
+      <div class="timeline"><label for="step-slider" id="step-label">Step 1 of 10</label><input type="range" id="step-slider" min="0" max="9" value="0" step="1"><span id="playback-state">Paused</span></div>
+    </section>
+
+    <section class="stage" aria-label="Browser and servers">
+      <div class="stage-heading">
+        <h2 id="scene-title">1. Start with a URL</h2>
+        <div class="legend"><span><i class="dot"></i>HTML &amp; assets</span><span><i class="dot data"></i>API data</span><span><i class="dot render"></i>Browser code</span></div>
+      </div>
+      <div class="diagram">
+        <section class="browser" id="browser">
+          <div class="browser-top"><span class="browser-name">Browser · client</span><span class="doc-badge" id="document-badge">No app document yet</span></div>
+          <div class="address mono"><span aria-hidden="true">↗</span><output id="address">http://localhost:5173/</output></div>
+          <div class="app-preview" id="app-preview" aria-label="Simplified lesson app"></div>
+          <div class="runtime"><div class="runtime-tag">REACT + REACT ROUTER LIVE HERE</div><p id="browser-status"></p></div>
+        </section>
+
+        <div class="lane" id="vite-lane" aria-label="Browser to frontend server">
+          <div class="flow-label" id="vite-request-label">GET /</div>
+          <div class="wire" id="vite-request"><i class="packet"></i></div>
+          <div class="lane-note" id="vite-note">Browser → frontend server</div>
+          <div class="wire return" id="vite-response"><i class="packet"></i></div>
+          <div class="flow-label return-label" id="vite-response-label">HTML / JavaScript / CSS</div>
+        </div>
+        <section class="server" id="vite-server">
+          <div class="eyebrow">Frontend / Vite dev server</div>
+          <h3>localhost:5173</h3>
+          <p class="server-description">Serves the HTML entry point,<br>JavaScript modules, CSS &amp; assets.</p>
+          <p class="server-state" id="vite-status">Ready to serve files</p>
+        </section>
+
+        <div class="lane api" id="api-lane" aria-label="Browser to API server">
+          <div class="flow-label">GET /resources</div>
+          <div class="wire" id="api-request"><i class="packet"></i></div>
+          <div class="lane-note" id="api-note">Browser → API server</div>
+          <div class="wire return" id="api-response"><i class="packet"></i></div>
+          <div class="flow-label return-label">200 OK · JSON</div>
+        </div>
+        <section class="server api" id="api-server">
+          <div class="eyebrow">Backend / Node API server</div>
+          <h3>localhost:3000</h3>
+          <p class="server-description">Reads resources.json.<br>Returns resource data as JSON.</p>
+          <p class="server-state" id="api-status">Waiting for a fetch request</p>
+        </section>
+      </div>
+      <div class="takeaway"><p id="takeaway-text"></p><output id="document-count"></output></div>
+    </section>
+
+
+    <section class="explanation" aria-label="Current step and network activity">
+      <div class="narration">
+        <div class="step-number" id="step-number" aria-hidden="true">01</div>
+        <div>
+          <div aria-live="polite" aria-atomic="true"><h2 id="step-title"></h2><p id="step-description"></p></div>
+          <p class="code-location" id="code-location"></p>
+          <pre><code id="code"></code></pre>
+        </div>
+      </div>
+      <div class="network">
+        <div class="network-header"><h3>Network requests</h3><span>Illustrated log · this sequence</span></div>
+        <table>
+          <caption hidden>Simulated requests, grouped by resource type</caption>
+          <thead><tr><th scope="col">Request</th><th scope="col">Port</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+          <tbody id="requests"></tbody>
+        </table>
+        <p class="network-foot" id="network-foot"></p>
+      </div>
+    </section>
+
+    <details>
+      <summary>Connect the animation to the real lesson</summary>
+      <div class="notes">
+        <div>
+          <p><strong>Try it in DevTools.</strong> Open the lesson, then open Network. After the directory loads, clear the log and click <strong>Admin</strong>. Look for a <code>fetch</code> to port <code>3000</code>, with no new <code>document</code> request. Refresh <code>/admin</code> and compare. Use the Doc and Fetch/XHR filters.</p>
+          <p><strong>The loader runs in the browser in this app.</strong> In <code>frontend/src/router.js</code>, both <code>resourceDirectoryLoader()</code> and <code>adminLoader()</code> call <code>fetchResources()</code>. Its <code>fetch()</code> requests <code>http://localhost:3000/resources</code>. The components receive the returned data through <code>useLoaderData()</code>.</p>
+          <p><strong>Look closely at the pending navigation.</strong> The directory stays visible while the Admin loader is pending. Once the data is ready, React Router commits the URL and React renders Admin in the existing <code>&lt;Outlet /&gt;</code>. The pending-state annotations here explain the process; they are not extra UI in the lesson app.</p>
+        </div>
+        <div>
+          <p><strong>A teaching simulation.</strong> This HTML file works offline and sends no requests to either lesson server. Request groups and timing are simplified; Vite can fetch many modules concurrently. The API wait represents the backend’s <code>--slow</code> option, which delays JSON responses by 3 seconds. Playback speed scales the illustration.</p>
+          <p><strong>What a refresh changes.</strong> A refresh or a direct visit to <code>/admin</code> requests an HTML document. Vite’s SPA fallback serves the app entry HTML for that URL. A deployed host needs equivalent fallback routing. Assets can come from cache; this walkthrough illustrates a load with cache disabled.</p>
+          <p><strong>About “no new scripts.”</strong> This lesson imports both route components up front. Other apps may lazy-load route code or fetch additional assets during navigation without replacing the document. Development tooling, extensions and unrelated requests are omitted.</p>
+        </div>
+      </div>
+      <p style="font-size:.76rem">References: <a href="https://reactrouter.com/start/data/data-loading" target="_blank" rel="noopener noreferrer">React Router data loading</a> · <a href="https://reactrouter.com/start/framework/navigating" target="_blank" rel="noopener noreferrer">React Router navigation</a></p>
+    </details>
+    <footer><span>Based on lesson-21 · frontend/src/router.js + backend/server.js · Self-contained simulation</span><span><a href="http://localhost:5173/" target="_blank" rel="noopener noreferrer">Open the real lesson ↗</a> · <a href="http://localhost:5173/admin" target="_blank" rel="noopener noreferrer">Open Admin ↗</a></span></footer>
+    <noscript><p>This animation needs JavaScript enabled. The explanatory notes above remain available.</p></noscript>
+  </main>
+
+  <script>
+    // Deliberately buildless: all requests below are illustrations, never real fetches.
+    const $ = (id) => document.getElementById(id);
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const loaderCode = (name) => `${name}()\n  → fetchResources()\n  → fetch('http://localhost:3000/resources')`;
+    const scenarios = {
+      initial: {
+        label: 'First visit', next: 'navigate', path: '/', loader: 'resourceDirectoryLoader',
+        takeaway: 'The first visit loads a document and code. The loader then requests data.',
+        steps: [
+          { title: 'Start with a URL', text: 'Enter localhost:5173/ in the address bar. The browser needs the app’s HTML before it can discover and run its JavaScript.', code: 'http://localhost:5173/', location: 'Browser · address bar', phase: 'ready' },
+          { title: 'Request the HTML document', text: 'The browser sends GET / to the frontend server on port 5173. In DevTools, this request has the type document.', code: 'GET http://localhost:5173/\nType: document', location: 'Network · browser → Vite', phase: 'document-request', flow: 'vite-request' },
+          { title: 'Receive the app’s starting document', text: 'Vite returns the HTML entry point. It has an empty root element and a module script reference; the resource directory has not been rendered yet.', code: '<div id="root"></div>\n<script type="module" src="/src/main.jsx"><\/script>', location: 'Frontend · index.html', phase: 'document-response', flow: 'vite-response' },
+          { title: 'Request the code and other assets', text: 'The browser follows script references and module imports. It requests React, React Router, router.js, both route components, styles, and supporting assets from Vite.', code: 'GET /src/main.jsx\nGET /src/router.js\nGET /src/index.css  …', location: 'Network · browser → Vite', phase: 'assets-request', flow: 'vite-request' },
+          { title: 'Load the application code', text: 'Vite sends the requested modules and assets. The many requests in the real Network panel are grouped here into one exchange.', code: 'React + React Router\nApp + ResourceDirectoryPage + AdminPage\nStyles and supporting modules', location: 'Network · Vite → browser', phase: 'assets-response', flow: 'vite-response' },
+          { title: 'Run the router in the browser', text: 'The imported router is created and matches /. Its resourceDirectoryLoader starts. main.jsx mounts RouterProvider; the matched route UI waits for its loader data.', code: "createBrowserRouter([...])\nresourceDirectoryLoader()\ncreateRoot(root).render(<RouterProvider … />)", location: 'Browser · router.js + main.jsx', phase: 'loader' },
+          { title: 'The loader makes a fetch request', text: 'fetchResources() calls the browser’s fetch(). This is a separate GET to the API on port 3000. It requests data for the existing document.', code: loaderCode('resourceDirectoryLoader'), location: 'Browser · router.js', phase: 'api-request', flow: 'api-request' },
+          { title: 'The API reads the resource data', text: 'The Node server reads resources.json. In --slow mode, it waits 3 seconds before sending JSON. The route UI is still waiting for the loader to finish.', code: 'GET /resources\nreadDatabase(...)\nsendJson(res, db.resources)', location: 'API server · backend/server.js', phase: 'api-wait', duration: 3000 },
+          { title: 'JSON comes back to the browser', text: 'The API returns a JSON array. fetchResources() parses it with res.json(), and resourceDirectoryLoader returns { resources } to React Router.', code: 'const resources = await fetchResources();\nreturn { resources };', location: 'Browser · resourceDirectoryLoader()', phase: 'api-response', flow: 'api-response' },
+          { title: 'React renders the directory', text: 'ResourceDirectoryPage reads useLoaderData(). React renders the directory into #root. The API supplied data; browser-side React code created the visible UI.', code: 'const { resources } = useLoaderData();\n// React renders ResourceDirectoryPage', location: 'Browser · ResourceDirectoryPage.jsx', phase: 'render' }
+        ]
+      },
+      navigate: {
+        label: 'Click Admin', next: 'reload', path: '/admin', loader: 'adminLoader',
+        takeaway: 'A different URL and a different view. The same HTML document stays alive.',
+        steps: [
+          { title: 'Begin with the directory already loaded', text: 'The browser already has document #1, React, the router and both route components. This sequence starts from the end of the first visit.', code: 'Current URL: /\nDocument #1 · app code already loaded', location: 'Browser · existing application', phase: 'ready' },
+          { title: 'Click the Admin NavLink', text: 'For an ordinary same-tab click, React Router handles the link and starts a navigation to /admin. The browser does not request an /admin HTML document.', code: '<NavLink to="/admin">Admin</NavLink>\n// React Router handles the click', location: 'Browser · Header.jsx', phase: 'link' },
+          { title: 'Match /admin and run its loader', text: 'React Router calls adminLoader() in the browser. The directory remains visible while navigation is pending; the existing document and shared app layout stay in place.', code: "{ path: 'admin',\n  Component: AdminPage,\n  loader: adminLoader }", location: 'Browser · router.js', phase: 'loader' },
+          { title: 'Fetch fresh data for the Admin route', text: 'adminLoader() calls fetchResources(). This produces GET /resources on port 3000, shown as fetch in DevTools. Vite is not asked for another document or route module.', code: loaderCode('adminLoader'), location: 'Browser · router.js', phase: 'api-request', flow: 'api-request' },
+          { title: 'Wait for the API, keep the current view', text: 'The API reads resources.json and applies its optional 3-second delay. React Router keeps the directory visible while the Admin loader awaits the result.', code: "navigation.state === 'loading'\nnavigation.location.pathname === '/admin'\n// Current view and address still show /", location: 'Browser · pending navigation', phase: 'api-wait', duration: 3000 },
+          { title: 'Return the Admin loader data', text: 'The API sends JSON. adminLoader() returns resources plus null values for resourceId and selectedResource because this URL is /admin, with no resource ID.', code: 'return {\n  resources, resourceId: null,\n  selectedResource: null\n};', location: 'Browser · adminLoader()', phase: 'api-response', flow: 'api-response' },
+          { title: 'Commit the URL and render Admin', text: 'With the loader complete, React Router updates browser history to /admin. React renders AdminPage in the existing Outlet. Document #1 is still the same document.', code: '// React Router updates browser history\n// App’s <Outlet /> now renders AdminPage\nconst { resources } = useLoaderData();', location: 'Browser · React Router + AdminPage.jsx', phase: 'render' }
+        ]
+      },
+      reload: {
+        label: 'Refresh /admin', next: 'initial', path: '/admin', loader: 'adminLoader',
+        takeaway: 'Refreshing /admin starts a new document and boots the application again.',
+        steps: [
+          { title: 'Begin on the Admin view', text: 'The client-side navigation has finished. The URL is /admin, and document #1 is still alive. Now compare that with using the browser’s Refresh button.', code: 'Current URL: /admin\nDocument #1 · Admin view', location: 'Browser · existing application', phase: 'ready' },
+          { title: 'Refresh requests an HTML document', text: 'The browser sends GET /admin to port 5173 with type document. This time it performs a document navigation, rather than letting the existing router handle a link click.', code: 'GET http://localhost:5173/admin\nType: document', location: 'Network · browser → Vite', phase: 'document-request', flow: 'vite-request' },
+          { title: 'Vite serves the app entry HTML again', text: 'Vite’s SPA fallback returns the entry HTML for /admin. The browser replaces the old document with document #2, whose #root starts empty.', code: '<div id="root"></div>\n<script type="module" src="/src/main.jsx"><\/script>', location: 'Frontend · index.html via SPA fallback', phase: 'document-response', flow: 'vite-response' },
+          { title: 'Load assets for the new document', text: 'The new document discovers the scripts, imports and styles again. This illustration assumes cache is disabled; a normal refresh may reuse cached assets.', code: 'GET /src/main.jsx\nGET /src/router.js\nGET /src/index.css  …', location: 'Network · browser → Vite', phase: 'assets-request', flow: 'vite-request' },
+          { title: 'Receive the application code again', text: 'The browser loads the code into the new document. Cached or downloaded, that JavaScript must run to create this document’s React app.', code: 'React + React Router + application modules\n// New document, new application instance', location: 'Network · Vite → browser', phase: 'assets-response', flow: 'vite-response' },
+          { title: 'Start the router at /admin', text: 'The router reads /admin from the address bar and matches the Admin route directly. It calls adminLoader() before rendering that route’s content.', code: 'createBrowserRouter([...])\n// Match the initial location: /admin\nadminLoader({ params: {} })', location: 'Browser · router.js + main.jsx', phase: 'loader' },
+          { title: 'The loader fetches resource data', text: 'The new app instance calls fetchResources(), which sends GET /resources to the API. A document request and a fetch request are separate parts of this reload.', code: loaderCode('adminLoader'), location: 'Browser · router.js', phase: 'api-request', flow: 'api-request' },
+          { title: 'Wait for the API response', text: 'The API reads resources.json. Its optional --slow mode delays the JSON response, just as it did on the first visit.', code: 'GET /resources\nreadDatabase(...)\nsendJson(res, db.resources)', location: 'API server · backend/server.js', phase: 'api-wait', duration: 3000 },
+          { title: 'Receive and parse JSON', text: 'fetchResources() parses the response. adminLoader() returns the data that AdminPage will read through useLoaderData().', code: 'const resources = await fetchResources();\nreturn { resources, resourceId: null,\n  selectedResource: null };', location: 'Browser · adminLoader()', phase: 'api-response', flow: 'api-response' },
+          { title: 'Render Admin in a new document', text: 'React renders the Admin UI into the new #root. It looks like the same page, but document #2 and a newly started app have replaced the old ones.', code: 'const { resources } = useLoaderData();\n// React renders AdminPage in document #2', location: 'Browser · AdminPage.jsx', phase: 'render' }
+        ]
+      }
+    };
+
+    const views = {
+      blank: '<div class="blank-view"><div><code>&lt;div id="root"&gt;&lt;/div&gt;</code>Route UI has not rendered yet</div></div>',
+      empty: '<div class="blank-view">Waiting for the app’s HTML document</div>',
+      directory: '<div class="mini-header"><div class="mini-title">NAIT Resource Directory</div><div class="mini-nav"><span class="active">Directory</span><span>Admin</span></div></div><div class="mini-body"><div class="mini-label">Student resources</div><div class="mini-resource">Peer Tutoring Centre</div><div class="mini-resource">Counselling Services</div><div class="mini-resource">Student Awards and Bursaries</div></div>',
+      admin: '<div class="mini-header"><div class="mini-title">NAIT Resource Directory</div><div class="mini-nav"><span>Directory</span><span class="active">Admin</span></div></div><div class="mini-body"><div class="mini-label">Admin · Manage student resources</div><div class="mini-form"><span>Title</span><span>Category</span><span>Summary</span><span>Location</span></div><span class="mini-submit">Add Resource</span><div class="mini-resource">Current resources · Peer Tutoring Centre</div></div>'
+    };
+
+    let scenarioId = 'initial';
+    let stepIndex = 0;
+    let playing = false;
+    let elapsed = 0;
+    let lastFrame = null;
+    let frameId = null;
+    let previewView = '';
+    const currentScenario = () => scenarios[scenarioId];
+    const currentStep = () => currentScenario().steps[stepIndex];
+    const hasReached = (phase) => currentScenario().steps.slice(0, stepIndex + 1).some(step => step.phase === phase);
+
+    function renderNetwork() {
+      const rows = [];
+      const row = (name, port, type, complete) => `<tr><td>${name}</td><td>${port}</td><td><span class="request-type ${type}">${type}</span></td><td class="${complete ? '' : 'pending'}">${complete ? '200 OK' : 'Pending'}</td></tr>`;
+      if (hasReached('document-request')) rows.push(row(`GET ${currentScenario().path}`, '5173', 'document', hasReached('document-response')));
+      if (hasReached('assets-request')) rows.push(row('JS / CSS / assets¹', '5173', 'assets', hasReached('assets-response')));
+      if (hasReached('api-request')) rows.push(row('GET /resources', '3000', 'fetch', hasReached('api-response')));
+      $('requests').innerHTML = rows.join('') || '<tr><td colspan="4" class="network-empty">No requests in this sequence yet.</td></tr>';
+      $('network-foot').textContent = scenarioId === 'navigate'
+        ? 'Watch the Type column: fetch appears; document does not.'
+        : '¹ Grouped for clarity. Vite serves many modules as separate requests.';
+    }
+
+    function render() {
+      const scenario = currentScenario();
+      const step = currentStep();
+      const nav = scenarioId === 'navigate';
+      const reload = scenarioId === 'reload';
+      const rendered = step.phase === 'render';
+      const htmlReceived = hasReached('document-response');
+      const doc = nav ? 'Document #1 · retained' : reload ? (htmlReceived ? 'Document #2 · new' : 'Document #1') : (htmlReceived ? 'Document #1 · new' : 'No app document yet');
+      const view = nav ? (rendered ? 'admin' : 'directory') : reload && !htmlReceived ? 'admin' : rendered ? (reload ? 'admin' : 'directory') : htmlReceived ? 'blank' : 'empty';
+      if (previewView !== view) {
+        $('app-preview').innerHTML = views[view];
+        previewView = view;
+      }
+      $('document-badge').textContent = doc;
+      $('address').textContent = `http://localhost:5173${nav && !rendered ? '/' : scenario.path}`;
+      $('browser').classList.toggle('is-rendering', ['loader', 'link', 'render'].includes(step.phase));
+      $('takeaway-text').textContent = scenario.takeaway;
+      $('document-count').textContent = hasReached('document-request') ? '1 document request in this sequence' : '0 document requests in this sequence';
+      const browserStates = {
+        ready: nav || reload ? 'Application loaded · ready for the next interaction' : 'Application code has not loaded yet',
+        'document-request': 'Browser navigation · requesting an HTML document',
+        'document-response': 'HTML parsed · #root is empty',
+        'assets-request': 'Discovering and requesting scripts, styles and assets',
+        'assets-response': 'Application modules are available in the browser',
+        link: 'NavLink click handled · navigation to /admin begins',
+        loader: `${scenario.loader}() runs here`,
+        'api-request': `${scenario.loader}() → fetchResources() → fetch()`,
+        'api-wait': nav ? 'Admin loader pending · directory stays visible' : 'Initial loader pending · route UI waits',
+        'api-response': 'res.json() → loader result → React Router',
+        render: nav ? 'URL committed · Outlet renders Admin · same document' : `useLoaderData() → React renders ${reload ? 'Admin' : 'Directory'}`
+      };
+      $('browser-status').textContent = browserStates[step.phase];
+      document.querySelectorAll('.wire').forEach(wire => wire.classList.toggle('active', wire.id === step.flow));
+      $('vite-server').classList.toggle('active', Boolean(step.flow?.startsWith('vite')));
+      $('api-server').classList.toggle('active', Boolean(step.flow?.startsWith('api')) || step.phase === 'api-wait');
+      $('vite-lane').classList.toggle('quiet', nav);
+      $('vite-request-label').textContent = nav ? 'No document request' : hasReached('assets-request') ? 'GET scripts / styles / assets' : `GET ${scenario.path}`;
+      $('vite-response-label').textContent = nav ? 'No new HTML or route scripts' : hasReached('assets-request') ? 'JavaScript / CSS / assets' : '200 OK · HTML';
+      $('vite-note').textContent = nav ? 'Already loaded · no exchange' : 'Browser ↔ frontend server';
+      $('vite-status').textContent = nav ? 'Idle for this navigation' : step.phase === 'document-request' ? `Serving HTML for ${scenario.path}` : step.phase === 'assets-request' || step.phase === 'assets-response' ? 'Serving application files' : hasReached('assets-response') ? 'Files loaded · browser runs the app' : 'Serves files · does not render React';
+      $('api-status').textContent = step.phase === 'api-wait' ? 'Reading data · slow-mode response delay' : step.phase === 'api-request' ? 'Handling GET /resources' : hasReached('api-response') ? 'JSON sent · no page HTML returned' : 'Waiting for a fetch request';
+      $('api-note').textContent = step.phase === 'api-wait' ? 'Awaiting response · 3 s slow mode' : hasReached('api-response') ? 'Data for the current document' : 'Browser ↔ API server';
+      $('step-title').textContent = step.title;
+      $('scene-title').textContent = `${stepIndex + 1}. ${step.title}`;
+      $('step-description').textContent = step.text;
+      $('code-location').textContent = step.location;
+      $('code').textContent = step.code;
+      $('step-number').textContent = String(stepIndex + 1).padStart(2, '0');
+      $('step-label').textContent = `Step ${stepIndex + 1} of ${scenario.steps.length}`;
+      $('step-slider').max = scenario.steps.length - 1;
+      $('step-slider').value = stepIndex;
+      $('step-slider').setAttribute('aria-valuetext', `Step ${stepIndex + 1}: ${step.title}`);
+      $('previous').disabled = stepIndex === 0;
+      $('next').disabled = stepIndex === scenario.steps.length - 1;
+      $('next-scenario').textContent = `Next: ${scenarios[scenario.next].label} →`;
+      document.querySelectorAll('[data-scenario]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scenario === scenarioId)));
+      renderNetwork();
+      renderPlayback();
+      renderPacket();
+    }
+
+    function renderPlayback() {
+      $('play').textContent = playing ? 'Ⅱ Pause' : stepIndex === currentScenario().steps.length - 1 ? '↺ Replay' : '▶ Play';
+      $('playback-state').textContent = playing ? 'Playing' : stepIndex === currentScenario().steps.length - 1 ? 'Complete' : 'Paused';
+    }
+
+    function renderPacket() {
+      // One visible trip per step; pausing freezes it. Reduced motion uses a static marker.
+      const duration = currentStep().duration || 4200;
+      const position = reducedMotion.matches ? .5 : Math.min(.96, Math.max(.04, elapsed / (duration * .8)));
+      document.documentElement.style.setProperty('--phase', position);
+    }
+
+    function pause() {
+      playing = false;
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      frameId = null;
+      lastFrame = null;
+      renderPlayback();
+    }
+
+    function selectStep(index) {
+      pause();
+      stepIndex = Math.max(0, Math.min(index, currentScenario().steps.length - 1));
+      elapsed = 0;
+      render();
+    }
+
+    function selectScenario(id) {
+      pause();
+      scenarioId = id;
+      stepIndex = 0;
+      elapsed = 0;
+      render();
+    }
+
+    function tick(timestamp) {
+      if (!playing) return;
+      if (lastFrame !== null) elapsed += Math.min(timestamp - lastFrame, 100) * Number($('speed').value);
+      lastFrame = timestamp;
+      if (elapsed >= (currentStep().duration || 4200)) {
+        if (stepIndex === currentScenario().steps.length - 1) {
+          pause();
+          return;
+        }
+        stepIndex++;
+        elapsed = 0;
+        render();
+      }
+      renderPacket();
+      frameId = requestAnimationFrame(tick);
+    }
+
+    $('play').addEventListener('click', () => {
+      if (playing) return pause();
+      if (stepIndex === currentScenario().steps.length - 1) selectStep(0);
+      playing = true;
+      lastFrame = null;
+      renderPlayback();
+      frameId = requestAnimationFrame(tick);
+    });
+    $('previous').addEventListener('click', () => selectStep(stepIndex - 1));
+    $('next').addEventListener('click', () => selectStep(stepIndex + 1));
+    $('restart').addEventListener('click', () => selectStep(0));
+    $('step-slider').addEventListener('input', event => selectStep(Number(event.target.value)));
+    $('next-scenario').addEventListener('click', () => selectScenario(currentScenario().next));
+    document.querySelectorAll('[data-scenario]').forEach(button => button.addEventListener('click', () => selectScenario(button.dataset.scenario)));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    reducedMotion.addEventListener('change', renderPacket);
+    render();
+  </script>
+</body>
+</html>
