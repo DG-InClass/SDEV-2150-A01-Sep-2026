@@ -14,6 +14,7 @@ const resources = [
 ];
 
 app.get('/', (req, res) => {
+  const ipAddress = req.ip;
   const resourceList = resources
     .map((r) => `<li data-id="${r.id}">${r.title}</li>`)
     .join('');
@@ -25,7 +26,7 @@ app.get('/', (req, res) => {
       </head>
       <body>
         <h1>NAIT Resources (Server Rendered)</h1>
-
+        <p>Your IP is ${ipAddress}</p>
         <p>This HTML was generated on the server.</p>
 
         <ul id="resource-list">
