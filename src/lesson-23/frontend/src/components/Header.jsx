@@ -1,7 +1,12 @@
 // src/components/Header.jsx
 import { NavLink } from 'react-router';
+import { useContext } from 'react';
+import { ThemeContext } from '../context/ThemeContext';
 
 export default function Header({ tagline }) {
+  // To "extract" the shared context, we use the useContext hook
+  const { theme, toggleTheme } = useContext(ThemeContext);
+
   return (
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div>
@@ -28,6 +33,11 @@ export default function Header({ tagline }) {
         >
           Admin
         </NavLink>
+
+        <button onClick={toggleTheme}
+          className="btn btn-sm cursor-pointer btn-ghost text-xs text-sky-700">
+          Current theme: {theme}
+        </button>
       </nav>
     </div>
   );
