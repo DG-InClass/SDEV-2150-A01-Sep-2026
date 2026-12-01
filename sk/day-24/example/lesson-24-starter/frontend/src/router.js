@@ -5,7 +5,7 @@ import ResourceDirectoryPage from './pages/ResourceDirectoryPage';
 import AdminPage from './pages/AdminPage';
 import { createBrowserRouter } from 'react-router';
 
-const API_BASE_URL = 'http://localhost:3000';
+import { createResource, updateResource, fetchResourceById, fetchResources} from './api/resources';
 
 export const router = createBrowserRouter([
   {
@@ -35,27 +35,6 @@ export const router = createBrowserRouter([
     ],
   },
 ]);
-
-// API Helper functions for loader data fetching
-async function fetchResources() {
-  const res = await fetch(`${API_BASE_URL}/resources`);
-
-  if (!res.ok) {
-    throw new Error(`Could not load resources: ${res.status}`);
-  }
-
-  return res.json();
-}
-
-async function fetchResourceById(resourceId) {
-  const res = await fetch(`${API_BASE_URL}/resources/${resourceId}`);
-
-  if (!res.ok) {
-    throw new Error(`Could not load resource: ${res.status}`);
-  }
-
-  return res.json();
-}
 
 // Loader functions
 export async function resourceDirectoryLoader() {
@@ -99,24 +78,12 @@ export async function adminAction({ request, params }) {
   };
 
   const isEditing = Boolean(params.resourceId);
-  const url = isEditing
-    ? `${API_BASE_URL}/resources/${params.resourceId}`
-    : `${API_BASE_URL}/resources`;
-  const method = isEditing ? 'PUT' : 'POST';
-
-  const res = await fetch(url, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Could not ${isEditing ? 'update' : 'create'} resource`);
+  let savedResource;
+  if(isEditing) {
+    savedResource = await updateResource(params.resourceId, payload);
+  } else {
+    savedResource = await createResource(payload);
   }
-
-  const savedResource = await res.json();
 
   return redirect(`/admin/${savedResource.id}`);
 }
