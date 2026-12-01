@@ -53,3 +53,4 @@ export async function fetchResourceById(resourceId) {
 
   return res.json();
 }
+

@@ -33,8 +33,7 @@ export async function updateResource(resourceId, payload) {
   return res.json();
 }
 
-
-// API Helper functions for loader data fetching
+// API Helper functions for data fetching
 export async function fetchResources() {
   const res = await fetch(`${API_BASE_URL}/resources`);
 
