@@ -3,6 +3,9 @@
 [Rr]n[Dd]/
 [Ss]andbox/
 
+# Unit Testing
+.vitest/
+
 # Instructor Patches and custom tools
 
 [Ww]orkbook*.patch
