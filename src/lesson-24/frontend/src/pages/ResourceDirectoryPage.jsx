@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { useLoaderData } from 'react-router';
+// import { useLoaderData } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { fetchResources, fetchResourceById } from '../api/resources';
 import { useSelectedResource } from '../hooks/useSelectedResource';
 
 import Filters from '../components/Filters';
@@ -14,7 +16,36 @@ export default function ResourceDirectoryPage() {
   const [selectedResource, setSelectedResource] = useSelectedResource();
   const [virtualOnly, setVirtualOnly] = useState(false);
 
-  const { resources } = useLoaderData();
+  // const { resources } = useLoaderData();
+  const { 
+    data: resources = [],
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['resources'],
+    queryFn: fetchResources,
+  });
+
+  const selectedResourceId = selectedResource?.id ?? null;
+
+  const {
+    data: selectedResourceData,
+  } = useQuery({
+    queryKey: ['resource', selectedResourceId],
+    queryFn: () => fetchResourceById(selectedResourceId),
+    enabled: Boolean(selectedResourceId),
+  });
+
+  const displayedResource = selectedResourceData ?? selectedResource;
+
+  if (isLoading) {
+    return <p>Loading resources...</p>;
+  }
+
+  if (isError) {
+    return <p>Error loading resources: {error.message}</p>;
+  }
 
   return (
     <>
@@ -56,8 +87,8 @@ export default function ResourceDirectoryPage() {
         />
       </section>
       <aside className="md:col-span-1 lg:col-span-1">
-        {selectedResource ? (
-          <Details resource={selectedResource} />
+        {displayedResource ? (
+          <Details resource={displayedResource} />
         ) : (
           <div className="text-sm text-base-content/70">
             Select a resource to view details.
