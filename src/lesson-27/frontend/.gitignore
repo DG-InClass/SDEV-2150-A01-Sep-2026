@@ -1,3 +1,5 @@
+.vitest/
+
 # Logs
 logs
 *.log
